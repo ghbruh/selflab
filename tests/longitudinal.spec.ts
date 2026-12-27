@@ -1,0 +1,72 @@
+import {expect, test} from '@playwright/test'
+import {readFile} from 'node:fs/promises'
+
+test.use({timezoneId:'Asia/Bangkok'})
+
+test('Run six days, import next-day sleep and preserve the final report after a correction', async ({page}) => {
+  const day = (i:number) => page.clock.setFixedTime(new Date(Date.UTC(2016,3,11+i,8)))
+  const button = (name:string) => page.getByRole('button',{name,exact:true}).first()
+  const dialog = page.getByRole('dialog')
+  await day(0)
+  await page.goto('/')
+  await button('Demo lab').click()
+  await page.getByRole('button',{name:/My lab.*on this device/i}).click()
+  await button('New experiment').click()
+  await page.getByRole('button',{name:/Caffeine & sleep/}).click()
+  await button('Choose markers').click()
+  await button('Review plan').click()
+  await page.getByLabel('Pairs of days').fill('3')
+  await button('Start experiment').click()
+  await expect(page.locator('.sl-day')).toHaveCount(6)
+  const runUrl = page.url()
+  const arms = await page.locator('.sl-day strong').allTextContents()
+  for (let i=0; i<6; i++) {
+    if (i%2===1) expect(arms[i]).not.toBe(arms[i-1])
+    await day(i)
+    await page.reload()
+    await button('Log today').click()
+    await expect(dialog.getByText('Assigned '+arms[i],{exact:true})).toBeVisible()
+    await dialog.getByLabel('Which routine').selectOption(arms[i])
+    await button('Add coffee').click()
+    // Break the noon cutoff only in the first pair.
+    await dialog.getByLabel('Event time').fill(i<2 || arms[i]==='A' ? '14:30' : '10:00')
+    await expect(dialog.getByText('Deviation detected')).toHaveCount(i<2 && arms[i]==='B' ? 1 : 0)
+    await button('Save log').click()
+    await expect(dialog).toHaveCount(0)
+  }
+  await day(6)
+  const sample = (await readFile('src/engine/fitbit.csv','utf8')).trim().split(/\r?\n/).slice(0,7)
+  const importCsv = async (csv:string, correction=false) => {
+    await button('Data').click()
+    await page.getByLabel('Import file').setInputFiles({
+      name:'nights.csv',mimeType:'text/csv',buffer:Buffer.from(csv)
+    })
+    await button('Import readings').click()
+    if (correction) await dialog.getByRole('button',{name:/Replace/}).click()
+    await expect(page.getByText('24 readings',{exact:true})).toBeVisible()
+  }
+  await importCsv(sample.join('\n'))
+  await page.goto(runUrl)
+  await button('Finish experiment').click()
+  await button('Finish and view report').click()
+  const reportUrl = page.url()
+  const totals = page.locator('dl').filter({hasText:'Complete pairs'})
+  await expect(totals).toContainText('3 / 3')
+  await expect(totals).toContainText('6 / 6')
+  await expect(page.getByRole('row').filter({hasText:'Adherent'}).getByRole('cell').nth(1)).toHaveText('2')
+  const minutes = sample.slice(1).map(row=>Number(row.split(',')[1]))
+  const effect = minutes.reduce((sum,value,i)=>sum+(arms[i]==='A'?-value:value),0)/3
+  const readout = page.locator('.sl-readout strong')
+  const expected = (effect>0?'+':'')+effect.toLocaleString('en-US',{maximumFractionDigits:2})+' min'
+  await expect(readout).toHaveText(expected)
+  const exporting = page.waitForEvent('download')
+  await button('Export CSV').click()
+  const csv = await readFile(await (await exporting).path(),'utf8')
+  const exported = csv.trim().split(/\r?\n/).slice(1)
+  expect(exported.map(row=>Number(row.split(',')[3]))).toEqual(minutes)
+  expect(exported.map(row=>row.split(',')[1])).toEqual(arms)
+  await importCsv('date,sleep_minutes\n2016-04-12,120',true)
+  await page.goto(reportUrl)
+  await page.reload()
+  await expect(readout).toHaveText(expected)
+})

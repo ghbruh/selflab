@@ -1,10 +1,12 @@
 #### SelfLab
 
-[Open the live demo](https://ghbruh.github.io/selflab/) · [Download the offline app](https://raw.githubusercontent.com/ghbruh/selflab/main/docs/index.html)
+[Open the live demo](https://ghbruh.github.io/selflab/) · [Watch the 74-second walkthrough](https://ghbruh.github.io/selflab/demo.mp4) · [Download the offline app](https://github.com/ghbruh/selflab/releases/download/v0.1.0/SelfLab-offline.zip)
 
 SelfLab is a web app for personal A/B experiments. Pick one question, compare two routines, record daily observations and review a paired analysis. The app supports several active runs on the same device.
 
 ![SelfLab experiment dashboard with sample data](docs/overview.png)
+
+Use the sample workspace for the public demo. For personal records, run a local copy on a trusted device.
 
 This is a hackathon prototype for low-risk, reversible habits. It cannot diagnose a condition, establish treatment safety or replace medical care. Review the assumptions before you use a result.
 
@@ -97,7 +99,21 @@ npm run test:e2e
 
 The browser tests use one worker and cover desktop Chromium, a touch Android viewport and an iPhone WebKit viewport. Network stubs exercise consent, marker suggestions and chat without sending health data or charging an account. Browser emulation does not replace physical-device testing.
 
-Optional external checks run with `SELFLAB_FIXTURES=/path/to/fixtures npm test`. The directory needs `sleeps.csv`, `physiological_cycles.csv` and `export.xml`. The first two files come from the [public WHOOP sample](https://github.com/tanarchytan/whoop-dataset/tree/main/contributions/4.0/user-69-7e79). The XML check uses the Fitbit sample converted to Apple Health record syntax. It is a format simulation.
+The six-day browser test uses six real Fitbit sleep measurements. It simulates coffee logs, checks the next-day date assignment, and verifies each exported outcome. It also changes one source reading after the run closes. The finished report must stay the same.
+
+To reproduce the three optional import checks, run the commands below. The script downloads two CSV files from a [fixed revision of the public WHOOP sample](https://github.com/tanarchytan/whoop-dataset/tree/c876653515c5e264e27f565a8acb66803303e4c2/contributions/4.0/user-69-7e79). It also converts the bundled Fitbit data to Apple Health XML. The times and sleep stages in that XML are simulated.
+
+```sh
+fixtures=$(mktemp -d)
+python3 scripts/fixtures.py "$fixtures"
+SELFLAB_FIXTURES="$fixtures" npm test
+```
+
+| Input file | Days with sleep | Total sleep in minutes |
+|---|---:|---:|
+| WHOOP `sleeps.csv` | 292 | 122,380 |
+| WHOOP `physiological_cycles.csv` | 291 | 118,532 |
+| Simulated Apple Health `export.xml` | 31 | 14,368 |
 
 ##### Data credit
 
