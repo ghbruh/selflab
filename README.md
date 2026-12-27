@@ -1,5 +1,7 @@
 #### SelfLab
 
+[Open the live demo](https://ghbruh.github.io/selflab/) · [Download the offline app](https://raw.githubusercontent.com/ghbruh/selflab/main/docs/index.html)
+
 SelfLab is a web app for personal A/B experiments. Pick one question, compare two routines, record daily observations and review a paired analysis. The app supports several active runs on the same device.
 
 ![SelfLab experiment dashboard with sample data](docs/overview.png)

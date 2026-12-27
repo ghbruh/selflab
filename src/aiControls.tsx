@@ -3,7 +3,7 @@ import {useEffect, useState} from 'react'
 export function useAI() {
   const [configured,update]=useState(false)
   useEffect(()=>{
-    if(location.protocol==="file:")return
+    if(location.protocol==="file:" || location.hostname.endsWith(".github.io"))return
     const controller=new AbortController()
     fetch('/api/assistant',{signal:controller.signal})
       .then(r=>r.json()).then(r=>update(r.configured===true)).catch(()=>{})
